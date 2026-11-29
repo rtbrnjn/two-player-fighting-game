@@ -43,6 +43,9 @@ export function createFighterState(slot, config, startX, facing) {
     guardFlash: 0,
     lastHitMoveTag: '',
     roundsWon: 0,
+    hitsLanded: 0,
+    maxCombo: 0,
+    parriesLanded: 0,
     afterimages: [],
     sashPhase: slot === 'p1' ? 0 : Math.PI,
   };
@@ -77,6 +80,8 @@ export function resetRoundState(match) {
   const [f1, f2] = match.fighters;
   const p1Wins = f1.roundsWon;
   const p2Wins = f2.roundsWon;
+  const p1Stats = { hits: f1.hitsLanded, maxCombo: f1.maxCombo, parries: f1.parriesLanded };
+  const p2Stats = { hits: f2.hitsLanded, maxCombo: f2.maxCombo, parries: f2.parriesLanded };
   const p1Meter = Math.min(100, Math.max(25, f1.meter * 0.6));
   const p2Meter = Math.min(100, Math.max(25, f2.meter * 0.6));
 
@@ -84,6 +89,12 @@ export function resetRoundState(match) {
   match.fighters[1] = createFighterState('p2', f2.config, 880, -1);
   match.fighters[0].roundsWon = p1Wins;
   match.fighters[1].roundsWon = p2Wins;
+  match.fighters[0].hitsLanded = p1Stats.hits;
+  match.fighters[0].maxCombo = p1Stats.maxCombo;
+  match.fighters[0].parriesLanded = p1Stats.parries;
+  match.fighters[1].hitsLanded = p2Stats.hits;
+  match.fighters[1].maxCombo = p2Stats.maxCombo;
+  match.fighters[1].parriesLanded = p2Stats.parries;
   match.fighters[0].meter = p1Meter;
   match.fighters[1].meter = p2Meter;
 
@@ -451,6 +462,7 @@ function resolveHit(match, attacker, defender, defenderInput, fx, audio, onSlowM
   // 1. Just Parry check!
   if (defender.parryFrames > 0) {
     defender.parryFrames = 0;
+    defender.parriesLanded += 1;
     defender.meter = Math.min(100, defender.meter + 25);
     defender.guard = Math.min(GUARD_MAX, defender.guard + 20);
     defender.guardFlash = 14;
@@ -459,9 +471,9 @@ function resolveHit(match, attacker, defender, defenderInput, fx, audio, onSlowM
     attacker.stunFrames = 14;
     attacker.state = 'hitstun';
     attacker.activeMove = null;
-    match.hitstopFrames = 9;
-    match.shakePower = 7;
-    fx.spawnParryBurst(impactX, impactY, defender.config.palette.accent);
+    match.hitstopFrames = 10;
+    match.shakePower = 8;
+    fx.spawnParryBurst(impactX, impactY);
     fx.spawnCallout(defender.slot, 'JUST PARRY!', '#5ef2ff');
     audio.playParry();
     return;
@@ -513,6 +525,10 @@ function resolveHit(match, attacker, defender, defenderInput, fx, audio, onSlowM
   attacker.comboCount += 1;
   attacker.comboDamage += finalDamage;
   attacker.comboTimer = 58;
+  attacker.hitsLanded += 1;
+  if (attacker.comboCount > attacker.maxCombo) {
+    attacker.maxCombo = attacker.comboCount;
+  }
   attacker.lastHitMoveTag = move.name;
   attacker.meter = Math.min(100, attacker.meter + move.meterGain);
   defender.meter = Math.min(100, defender.meter + Math.round(move.meterGain * 0.65));
@@ -529,6 +545,13 @@ function resolveHit(match, attacker, defender, defenderInput, fx, audio, onSlowM
 
   const sparkIntensity = attacker.activeMoveKey === 'special' ? 1.65 : move.damage >= 110 ? 1.25 : 0.9;
   fx.spawnHitSparks(impactX, impactY, attacker.config.palette.spark, attacker.facing, sparkIntensity);
+  fx.spawnDamageNumber(
+    impactX,
+    impactY - 22,
+    finalDamage,
+    isCounter ? 'CRIT!' : attacker.activeMoveKey === 'special' ? 'SURYA!' : '',
+    isCounter ? '#ff7b8e' : '#ffd452',
+  );
 
   if (isCounter) {
     fx.spawnCallout(attacker.slot, 'COUNTER HIT!', '#ffd452');

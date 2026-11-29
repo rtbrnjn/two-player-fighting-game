@@ -8,6 +8,7 @@ import { createGameLoop } from './engine/loop.js';
 import { renderFighter } from './render/fighter.js';
 import { createFxManager } from './render/fx.js';
 import { createHudRenderer } from './render/hud.js';
+import { getFighterPortraitSvg } from './render/portraits.js';
 import { renderStage } from './render/stage.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -91,6 +92,12 @@ function syncMatchEndOverlay() {
     const winner = match.fighters.find((f) => f.slot === match.winnerSlot);
     winnerHeadline.textContent = `${winner.config.name} WINS!`;
     winnerScoreline.textContent = `FINAL ROUNDS ${match.fighters[0].roundsWon} - ${match.fighters[1].roundsWon}`;
+    const statsEl = document.getElementById('winner-stats');
+    statsEl.innerHTML = `
+      <div class="stat-pill"><div class="stat-val">${winner.maxCombo} HITS</div><div class="stat-lbl">MAX COMBO</div></div>
+      <div class="stat-pill"><div class="stat-val">${winner.hitsLanded}</div><div class="stat-lbl">HITS LANDED</div></div>
+      <div class="stat-pill"><div class="stat-val">${winner.parriesLanded}</div><div class="stat-lbl">JUST PARRIES</div></div>
+    `;
     matchEndOverlay.classList.remove('hidden');
   }
 }
@@ -107,12 +114,13 @@ function renderMoveTable(tbodyId, fighter) {
   tbody.innerHTML = keys
     .map((key) => {
       const m = fighter.moves[key];
+      const barPx = Math.round((m.reach / 270) * 52);
       return `<tr>
         <td>${m.name} <small style="color:#94a3b8">(${m.tag})</small></td>
         <td>${m.startup}f</td>
         <td>${m.active}f</td>
         <td>${m.recovery}f</td>
-        <td>${m.reach}px</td>
+        <td><div class="range-cell"><span class="range-bar" style="width:${barPx}px"></span><span>${m.reach}px</span></div></td>
         <td>${m.damage}</td>
       </tr>`;
     })
@@ -129,7 +137,7 @@ function renderRosterModal() {
 
     return `<article class="${classes.join(' ')}" data-fighter-id="${fighter.id}">
       <div class="card-top">
-        <div class="card-swatch" style="background:linear-gradient(135deg,${fighter.palette.primary},${fighter.palette.secondary})">${fighter.name.slice(0, 2)}</div>
+        <div class="card-swatch">${getFighterPortraitSvg(fighter)}</div>
         <div class="card-name">${fighter.name}</div>
       </div>
       <div class="card-role">${fighter.title} · ${fighter.archetype}</div>

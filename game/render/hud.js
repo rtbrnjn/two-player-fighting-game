@@ -1,4 +1,7 @@
+import { getFighterPortraitSvg } from './portraits.js';
+
 export function createHudRenderer() {
+  const lastPortraitId = { p1: '', p2: '' };
   const els = {
     p1Name: document.getElementById('hud-p1-name'),
     p1Style: document.getElementById('hud-p1-style'),
@@ -37,8 +40,10 @@ export function createHudRenderer() {
 
     els[`${prefix}Name`].textContent = fighter.config.name;
     els[`${prefix}Style`].textContent = fighter.config.title.toUpperCase();
-    els[`${prefix}Emblem`].style.background = `linear-gradient(135deg, ${fighter.config.palette.primary}, ${fighter.config.palette.secondary})`;
-    els[`${prefix}Emblem`].textContent = fighter.config.name.slice(0, 2);
+    if (lastPortraitId[prefix] !== fighter.config.id) {
+      lastPortraitId[prefix] = fighter.config.id;
+      els[`${prefix}Emblem`].innerHTML = getFighterPortraitSvg(fighter.config);
+    }
 
     els[`${prefix}Hp`].style.width = `${hpPct.toFixed(1)}%`;
     els[`${prefix}Trail`].style.width = `${trailPct.toFixed(1)}%`;

@@ -388,7 +388,48 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.12em;
   color: #e2e8f0;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
+}
+
+.winner-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.stat-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 8px;
+  padding: 7px 6px;
+}
+
+.stat-val {
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.stat-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.range-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.range-bar {
+  display: inline-block;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #ffd452);
 }
 
 .overlay-actions {
