@@ -1,0 +1,46 @@
+export const STAGES = [
+  {
+    id: 'pendopo-senja',
+    name: 'PENDOPO SENJA',
+    subtitle: 'Twilight Solar Courtyard',
+    skyTop: '#141933',
+    skyMid: '#2c2b54',
+    skyLow: '#69435c',
+    sunColor: '#f9c76b',
+    sunGlow: 'rgba(249, 199, 107, 0.24)',
+    mountainFar: '#1d1e3b',
+    mountainNear: '#272442',
+    pillarColor: '#1b192e',
+    pillarTrim: '#9e7442',
+    floorTop: '#262436',
+    floorBottom: '#161522',
+    floorLine: 'rgba(246, 185, 59, 0.17)',
+    floorEdge: '#c79348',
+    ambientColor: '#ffd478',
+    lanternColor: '#ffb347',
+  },
+  {
+    id: 'pelataran-candi',
+    name: 'PELATARAN CANDI',
+    subtitle: 'Moonlit Basalt Terrace',
+    skyTop: '#0b1628',
+    skyMid: '#182f4c',
+    skyLow: '#2b5270',
+    sunColor: '#e2f1ff',
+    sunGlow: 'rgba(147, 213, 255, 0.22)',
+    mountainFar: '#112238',
+    mountainNear: '#19314d',
+    pillarColor: '#101d2e',
+    pillarTrim: '#5c8aa8',
+    floorTop: '#1f2d3d',
+    floorBottom: '#111a24',
+    floorLine: 'rgba(125, 211, 252, 0.16)',
+    floorEdge: '#5fa4c9',
+    ambientColor: '#a8e4ff',
+    lanternColor: '#67d4ff',
+  },
+];
+
+export function getStageById(id) {
+  return STAGES.find((stage) => stage.id === id) || STAGES[0];
+}

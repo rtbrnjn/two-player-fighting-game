@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TARUNG SURYA — Two-Player Kinetic Fighting Game</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main id="arena-shell">
+    <canvas id="game-canvas" width="1280" height="800"></canvas>
+
+    <!-- TOP COMBAT HUD -->
+    <header id="top-hud" aria-label="Match status">
+      <section class="fighter-hud p1">
+        <div class="hud-header-row">
+          <div id="hud-p1-emblem" class="fighter-emblem">KA</div>
+          <div class="fighter-meta">
+            <div class="name-line">
+              <span class="slot-badge p1-badge">P1</span>
+              <span id="hud-p1-name" class="fighter-name">KALA</span>
+              <span id="hud-p1-style" class="fighter-style">SOLAR STRIKER</span>
+            </div>
+            <div id="hud-p1-rounds" class="round-orbs" aria-label="P1 round wins">
+              <span class="orb"></span>
+              <span class="orb"></span>
+            </div>
+          </div>
+        </div>
+        <div class="hp-track">
+          <div id="hud-p1-trail" class="hp-trail"></div>
+          <div id="hud-p1-hp" class="hp-fill p1-hp"></div>
+        </div>
+        <div class="guard-track">
+          <span class="guard-tag">GUARD</span>
+          <div class="guard-bar-bg"><div id="hud-p1-guard" class="guard-fill"></div></div>
+        </div>
+      </section>
+
+      <section class="center-clock">
+        <div id="hud-round-label" class="round-label">ROUND 1 · 2P LOCAL</div>
+        <div id="hud-timer" class="timer-box">60</div>
+      </section>
+
+      <section class="fighter-hud p2">
+        <div class="hud-header-row">
+          <div class="fighter-meta">
+            <div class="name-line">
+              <span id="hud-p2-style" class="fighter-style">CRIMSON BLADE</span>
+              <span id="hud-p2-name" class="fighter-name">RATU</span>
+              <span class="slot-badge p2-badge">P2</span>
+            </div>
+            <div id="hud-p2-rounds" class="round-orbs" aria-label="P2 round wins">
+              <span class="orb"></span>
+              <span class="orb"></span>
+            </div>
+          </div>
+          <div id="hud-p2-emblem" class="fighter-emblem">RA</div>
+        </div>
+        <div class="hp-track">
+          <div id="hud-p2-trail" class="hp-trail"></div>
+          <div id="hud-p2-hp" class="hp-fill p2-hp"></div>
+        </div>
+        <div class="guard-track">
+          <div class="guard-bar-bg"><div id="hud-p2-guard" class="guard-fill"></div></div>
+          <span class="guard-tag">GUARD</span>
+        </div>
+      </section>
+    </header>
+
+    <!-- COMBO COUNTERS -->
+    <div id="hud-p1-combo" class="combo-box p1-combo"></div>
+    <div id="hud-p2-combo" class="combo-box p2-combo"></div>
+
+    <!-- CENTER ROUND / KO BANNER -->
+    <div id="center-banner" class="center-banner">
+      <div id="banner-main" class="banner-main">ROUND 1</div>
+      <div id="banner-sub" class="banner-sub">SIAP TARUNG</div>
+    </div>
+
+    <!-- MATCH END / REMATCH OVERLAY -->
+    <section id="match-end-overlay" class="overlay-card hidden" aria-label="Match results">
+      <div class="overlay-kicker">BEST OF 3 · MATCH COMPLETE</div>
+      <h2 id="winner-headline" class="winner-headline">KALA WINS!</h2>
+      <div id="winner-scoreline" class="winner-scoreline">FINAL SCORE 2 - 0</div>
+      <div class="overlay-actions">
+        <button id="btn-rematch" class="btn-primary" type="button">REMATCH (ENTER)</button>
+        <button id="btn-change-fighters" class="btn-secondary" type="button">CHANGE FIGHTERS</button>
+      </div>
+    </section>
+
+    <!-- ROSTER & MOVELIST OVERLAY -->
+    <section id="roster-overlay" class="roster-modal hidden" aria-label="Fighter selection and move list">
+      <div class="roster-top">
+        <div>
+          <div class="roster-kicker">ORIGINAL NUSANTARA KINETIC ARENA</div>
+          <h1 class="roster-title">TARUNG SURYA</h1>
+        </div>
+        <div class="mode-stage-controls">
+          <div class="pill-group" role="group" aria-label="Game mode">
+            <button id="mode-2p" class="pill-btn active" type="button">2P LOCAL</button>
+            <button id="mode-ai" class="pill-btn" type="button">1P VS AI</button>
+          </div>
+          <div class="pill-group" role="group" aria-label="Arena stage">
+            <button id="stage-0" class="pill-btn active" type="button">PENDOPO SENJA</button>
+            <button id="stage-1" class="pill-btn" type="button">PELATARAN CANDI</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="roster-grid" class="roster-grid"></div>
+
+      <div class="movelist-panel">
+        <div class="movelist-col">
+          <div class="movelist-head p1-head">
+            <span id="roster-p1-label">P1 · KALA</span>
+            <span class="key-hint">WASD · F Jab · G Heavy · S+G Sweep · S+F Anti-Air · H Guard/Parry · R Special</span>
+          </div>
+          <table class="frame-table">
+            <thead>
+              <tr><th>MOVE</th><th>STARTUP</th><th>ACTIVE</th><th>RECOV</th><th>REACH</th><th>DMG</th></tr>
+            </thead>
+            <tbody id="p1-movelist-body"></tbody>
+          </table>
+          <div id="p1-matchup-note" class="matchup-note"></div>
+        </div>
+        <div class="movelist-col">
+          <div class="movelist-head p2-head">
+            <span id="roster-p2-label">P2 · RATU</span>
+            <span class="key-hint">ARROWS · J Jab · K Heavy · ↓+K Sweep · ↓+J Anti-Air · L Guard/Parry · U Special</span>
+          </div>
+          <table class="frame-table">
+            <thead>
+              <tr><th>MOVE</th><th>STARTUP</th><th>ACTIVE</th><th>RECOV</th><th>REACH</th><th>DMG</th></tr>
+            </thead>
+            <tbody id="p2-movelist-body"></tbody>
+          </table>
+          <div id="p2-matchup-note" class="matchup-note"></div>
+        </div>
+      </div>
+
+      <div class="roster-footer">
+        <span class="roster-tip">Click any card to pick P1, or use P1/P2 buttons on each card. Double-tap movement or Shift to Dash. Tap Guard right before impact for Just Parry.</span>
+        <button id="btn-start-match" class="btn-primary" type="button">START DUEL</button>
+      </div>
+    </section>
+
+    <!-- BOTTOM SUPER METER & CONTROLS BAR -->
+    <footer id="bottom-hud" aria-label="Super meters and match controls">
+      <div class="meter-block p1-meter-block">
+        <div id="hud-p1-meter-label" class="meter-label">SURYA 25%</div>
+        <div class="meter-track"><div id="hud-p1-meter" class="meter-fill p1-meter"></div></div>
+        <div class="control-strip">P1: <b>WASD</b> Move · <b>F</b> Jab · <b>G</b> Heavy · <b>H</b> Guard/Parry · <b>R</b> Special</div>
+      </div>
+
+      <div class="hud-toolbar">
+        <button id="btn-roster" class="tool-btn" type="button">FIGHTERS</button>
+        <button id="btn-toggle-mode" class="tool-btn" type="button">2P LOCAL</button>
+        <button id="btn-hitboxes" class="tool-btn" type="button">RANGE</button>
+        <button id="btn-mute" class="tool-btn" type="button">SFX ON</button>
+        <button id="btn-quick-rematch" class="tool-btn" type="button">RESET</button>
+      </div>
+
+      <div class="meter-block p2-meter-block">
+        <div id="hud-p2-meter-label" class="meter-label">SURYA 25%</div>
+        <div class="meter-track"><div id="hud-p2-meter" class="meter-fill p2-meter"></div></div>
+        <div class="control-strip">P2: <b>ARROWS</b> Move · <b>J</b> Jab · <b>K</b> Heavy · <b>L</b> Guard/Parry · <b>U</b> Special</div>
+      </div>
+    </footer>
+  </main>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
