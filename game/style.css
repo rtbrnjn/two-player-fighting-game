@@ -319,7 +319,7 @@ html, body {
 /* CENTER BANNER */
 .center-banner {
   position: absolute;
-  top: 32%;
+  top: 26%;
   left: 50%;
   transform: translate(-50%, -50%) scale(0.92);
   text-align: center;

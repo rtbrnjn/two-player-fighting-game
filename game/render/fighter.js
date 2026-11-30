@@ -15,31 +15,17 @@ export function renderFighter(ctx, fighter, showHitboxes = false) {
   ctx.fill();
   ctx.restore();
 
-  // 2. Subtle ground range guide when attacking (makes move reach readable)
-  if (fighter.state === 'attack' && fighter.activeMove) {
-    const m = fighter.activeMove;
-    const isActive = fighter.moveFrame >= m.startup && fighter.moveFrame < m.startup + m.active + 4;
-    if (isActive) {
-      ctx.save();
-      const startX = fighter.x + fighter.facing * 14;
-      const endX = startX + fighter.facing * m.reach;
-      const grad = ctx.createLinearGradient(startX, FLOOR_Y, endX, FLOOR_Y);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(0.6, pal.glow);
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.moveTo(startX, FLOOR_Y - 3);
-      ctx.lineTo(endX, FLOOR_Y - 3);
-      ctx.lineTo(endX - fighter.facing * 10, FLOOR_Y + 8);
-      ctx.lineTo(startX, FLOOR_Y + 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
+  // 2. Surya Aura when Special is ready (meter >= 50)
+  if (fighter.meter >= 50 && fighter.state !== 'ko') {
+    drawSuryaAura(ctx, fighter);
   }
 
-  // 3. Dash / Special afterimages
+  // 3. Tactical Ground Range Wedge & Reach Indicator during attacks
+  if (fighter.state === 'attack' && fighter.activeMove) {
+    drawGroundRangeWedge(ctx, fighter);
+  }
+
+  // 4. Dash / Special afterimages
   for (const ghost of fighter.afterimages) {
     ctx.save();
     ctx.globalAlpha = ghost.alpha * 0.44;
@@ -47,22 +33,22 @@ export function renderFighter(ctx, fighter, showHitboxes = false) {
     ctx.restore();
   }
 
-  // 4. Main layered vector fighter
+  // 5. Main layered vector fighter
   ctx.save();
   drawLayeredFighter(ctx, fighter, fighter.x, fighter.y, fighter.facing, false);
   ctx.restore();
 
-  // 5. Multi-layer crescent slash / kinetic weapon arc
+  // 6. Multi-layer crescent slash / kinetic weapon arc
   if (fighter.state === 'attack' && fighter.activeMove) {
     drawAttackArc(ctx, fighter);
   }
 
-  // 6. Crystalline Guard / Parry barrier
+  // 7. Crystalline Guard / Parry barrier
   if (fighter.state === 'guard' || fighter.state === 'blockstun' || fighter.guardFlash > 0) {
     drawGuardShield(ctx, fighter);
   }
 
-  // 7. Optional hitbox & hurtbox overlay
+  // 8. Optional hitbox & hurtbox overlay
   if (showHitboxes) {
     const hurt = getHurtbox(fighter);
     ctx.save();
@@ -81,6 +67,74 @@ export function renderFighter(ctx, fighter, showHitboxes = false) {
     }
     ctx.restore();
   }
+}
+
+function drawSuryaAura(ctx, fighter) {
+  const pal = fighter.config.palette;
+  const full = fighter.meter >= 100;
+  const t = fighter.sashPhase;
+  const pulse = 1 + Math.sin(t * 1.6) * 0.08;
+
+  ctx.save();
+  // Ground energy ring
+  ctx.strokeStyle = pal.spark;
+  ctx.globalAlpha = full ? 0.55 : 0.32;
+  ctx.lineWidth = full ? 3 : 2;
+  ctx.beginPath();
+  ctx.ellipse(fighter.x, FLOOR_Y + 4, 66 * pulse, 15 * pulse, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Rising aura flame wisps behind fighter
+  const auraGrad = ctx.createRadialGradient(fighter.x, fighter.y - 95, 16, fighter.x, fighter.y - 95, 108 * pulse);
+  auraGrad.addColorStop(0, pal.glow);
+  auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.globalAlpha = full ? 0.45 : 0.24;
+  ctx.fillStyle = auraGrad;
+  ctx.beginPath();
+  ctx.ellipse(fighter.x, fighter.y - 95, 68 * pulse, 108 * pulse, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGroundRangeWedge(ctx, fighter) {
+  const m = fighter.activeMove;
+  if (fighter.moveFrame < m.startup - 1 || fighter.moveFrame > m.startup + m.active + 6) return;
+
+  const pal = fighter.config.palette;
+  const startX = fighter.x + fighter.facing * 14;
+  const endX = startX + fighter.facing * m.reach;
+
+  ctx.save();
+  const grad = ctx.createLinearGradient(startX, FLOOR_Y, endX, FLOOR_Y);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.06)');
+  grad.addColorStop(0.75, pal.glow);
+  grad.addColorStop(1, 'rgba(255, 255, 255, 0.22)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(startX, FLOOR_Y - 2);
+  ctx.lineTo(endX, FLOOR_Y - 8);
+  ctx.lineTo(endX + fighter.facing * 8, FLOOR_Y + 4);
+  ctx.lineTo(endX, FLOOR_Y + 14);
+  ctx.lineTo(startX, FLOOR_Y + 7);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp tip range arc + subtle reach tag
+  ctx.strokeStyle = pal.spark;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(endX, FLOOR_Y - 10);
+  ctx.lineTo(endX + fighter.facing * 7, FLOOR_Y + 3);
+  ctx.lineTo(endX, FLOOR_Y + 15);
+  ctx.stroke();
+
+  ctx.font = '800 11px system-ui, -apple-system, Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.globalAlpha = 0.85;
+  ctx.fillText(`${m.tag} · ${m.reach}px`, (startX + endX) * 0.5, FLOOR_Y + 23);
+  ctx.restore();
 }
 
 function getPose(fighter) {
@@ -185,33 +239,36 @@ function getPose(fighter) {
   return { bodyScale, crouchDrop, torsoLean, bodyTilt, frontArm, backArm, frontFoot, backFoot, breath };
 }
 
-function drawTaperedLimb(ctx, x1, y1, x2, y2, wStart, wEnd, fillColor, highlightColor) {
+function drawContouredLimb(ctx, x1, y1, x2, y2, wStart, wEnd, fillColor, highlightColor) {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len;
   const ny = dx / len;
+  const midX = (x1 + x2) * 0.5;
+  const midY = (y1 + y2) * 0.5;
+  const bulge = (wStart + wEnd) * 0.56;
 
   ctx.beginPath();
-  ctx.moveTo(x1 + nx * wStart * 0.5, y1 + ny * wStart * 0.5);
-  ctx.lineTo(x2 + nx * wEnd * 0.5, y2 + ny * wEnd * 0.5);
-  ctx.lineTo(x2 - nx * wEnd * 0.5, y2 - ny * wEnd * 0.5);
-  ctx.lineTo(x1 - nx * wStart * 0.5, y1 - ny * wStart * 0.5);
+  ctx.moveTo(x1 + nx * wStart * 0.46, y1 + ny * wStart * 0.46);
+  ctx.quadraticCurveTo(midX + nx * bulge * 0.55, midY + ny * bulge * 0.55, x2 + nx * wEnd * 0.46, y2 + ny * wEnd * 0.46);
+  ctx.quadraticCurveTo(x2 + (dx / len) * 4, y2 + (dy / len) * 4, x2 - nx * wEnd * 0.46, y2 - ny * wEnd * 0.46);
+  ctx.quadraticCurveTo(midX - nx * bulge * 0.5, midY - ny * bulge * 0.5, x1 - nx * wStart * 0.46, y1 - ny * wStart * 0.46);
   ctx.closePath();
 
   ctx.fillStyle = fillColor;
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.stroke();
 
   if (highlightColor) {
     ctx.beginPath();
-    ctx.moveTo(x1 + nx * wStart * 0.2, y1 + ny * wStart * 0.2);
-    ctx.lineTo(x2 + nx * wEnd * 0.2, y2 + ny * wEnd * 0.2);
+    ctx.moveTo(x1 + nx * wStart * 0.18, y1 + ny * wStart * 0.18);
+    ctx.quadraticCurveTo(midX + nx * bulge * 0.22, midY + ny * bulge * 0.22, x2 + nx * wEnd * 0.18, y2 + ny * wEnd * 0.18);
     ctx.strokeStyle = highlightColor;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = 2;
     ctx.stroke();
   }
 }
@@ -255,50 +312,51 @@ function drawLayeredFighter(ctx, fighter, x, y, facing, isGhost) {
     ctx.fillStyle = secondary;
     ctx.fill();
     ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
   }
 
-  // Back leg (thigh + shin + shin guard)
+  // Back leg
   const backKneeX = (pose.backFoot.x - 6) * 0.56 - 9;
   const backKneeY = (hipY + pose.backFoot.y) * 0.52;
   const legW = sil === 'bruiser' ? 24 : 18;
-  drawTaperedLimb(ctx, -6, hipY, backKneeX, backKneeY, legW, legW * 0.78, trim);
-  drawTaperedLimb(ctx, backKneeX, backKneeY, pose.backFoot.x, pose.backFoot.y - 5, legW * 0.82, legW * 0.6, trim);
+  drawContouredLimb(ctx, -6, hipY, backKneeX, backKneeY, legW, legW * 0.78, trim);
+  drawContouredLimb(ctx, backKneeX, backKneeY, pose.backFoot.x, pose.backFoot.y - 5, legW * 0.82, legW * 0.6, trim);
 
-  // Back arm + secondary weapon (for Ratu's off-hand keris)
+  // Back arm + secondary weapon
   const armW = sil === 'bruiser' ? 22 : 15;
   const backElbowX = (shoulderX - 10 + pose.backArm.x) * 0.5 - 6;
   const backElbowY = (shoulderY + 6 + pose.backArm.y) * 0.5 + 8;
-  drawTaperedLimb(ctx, shoulderX - 10, shoulderY + 6, backElbowX, backElbowY, armW, armW * 0.82, primary);
-  drawTaperedLimb(ctx, backElbowX, backElbowY, pose.backArm.x, pose.backArm.y, armW * 0.82, armW * 0.68, skin);
+  drawContouredLimb(ctx, shoulderX - 10, shoulderY + 6, backElbowX, backElbowY, armW, armW * 0.82, primary);
+  drawContouredLimb(ctx, backElbowX, backElbowY, pose.backArm.x, pose.backArm.y, armW * 0.82, armW * 0.68, skin);
   if (sil === 'rusher' && !isGhost) {
-    drawKerisBlade(ctx, pose.backArm.x, pose.backArm.y, 34, -0.35, accent);
+    drawKerisBlade(ctx, pose.backArm.x, pose.backArm.y, 34, -0.35);
   }
 
-  // Layered armored torso
-  const torsoTopW = sil === 'bruiser' ? 34 : sil === 'rusher' ? 24 : 26;
-  const torsoBotW = sil === 'bruiser' ? 23 : 16;
+  // Smooth anatomical V-tapered torso
+  const torsoTopW = sil === 'bruiser' ? 35 : sil === 'rusher' ? 25 : 27;
+  const torsoBotW = sil === 'bruiser' ? 22 : 15;
   ctx.beginPath();
-  ctx.moveTo(shoulderX - torsoTopW, shoulderY - 6);
-  ctx.lineTo(shoulderX + torsoTopW, shoulderY - 6);
-  ctx.lineTo(torsoBotW, hipY + 8);
+  ctx.moveTo(shoulderX - torsoTopW, shoulderY - 4);
+  ctx.quadraticCurveTo(shoulderX, shoulderY - 12, shoulderX + torsoTopW, shoulderY - 4);
+  ctx.quadraticCurveTo(shoulderX + torsoTopW * 0.78, (shoulderY + hipY) * 0.52, torsoBotW, hipY + 8);
   ctx.lineTo(-torsoBotW, hipY + 8);
+  ctx.quadraticCurveTo(shoulderX - torsoTopW * 0.78, (shoulderY + hipY) * 0.52, shoulderX - torsoTopW, shoulderY - 4);
   ctx.closePath();
   ctx.fillStyle = primary;
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 3.8;
+  ctx.lineWidth = 3.5;
   ctx.stroke();
 
-  // Inner chest plate / vest V-cut + Nusantara gold/trim motif
+  // Curved chest vest / Nusantara lapel trim
   ctx.beginPath();
-  ctx.moveTo(shoulderX - torsoTopW * 0.55, shoulderY - 4);
-  ctx.lineTo(shoulderX + 4, shoulderY + 34);
-  ctx.lineTo(shoulderX + torsoTopW * 0.55, shoulderY - 4);
-  ctx.lineTo(shoulderX + torsoTopW * 0.35, shoulderY - 4);
-  ctx.lineTo(shoulderX + 4, shoulderY + 20);
-  ctx.lineTo(shoulderX - torsoTopW * 0.35, shoulderY - 4);
+  ctx.moveTo(shoulderX - torsoTopW * 0.55, shoulderY - 5);
+  ctx.quadraticCurveTo(shoulderX - 4, shoulderY + 20, shoulderX + 4, shoulderY + 34);
+  ctx.quadraticCurveTo(shoulderX + 12, shoulderY + 20, shoulderX + torsoTopW * 0.55, shoulderY - 5);
+  ctx.lineTo(shoulderX + torsoTopW * 0.35, shoulderY - 5);
+  ctx.quadraticCurveTo(shoulderX + 8, shoulderY + 14, shoulderX + 4, shoulderY + 21);
+  ctx.quadraticCurveTo(shoulderX, shoulderY + 14, shoulderX - torsoTopW * 0.35, shoulderY - 5);
   ctx.closePath();
   ctx.fillStyle = secondary;
   ctx.fill();
@@ -308,86 +366,91 @@ function drawLayeredFighter(ctx, fighter, x, y, facing, isGhost) {
   ctx.beginPath();
   ctx.moveTo(-torsoBotW - 3, hipY - 5);
   ctx.lineTo(torsoBotW + 3, hipY - 5);
-  ctx.lineTo(torsoBotW + 7, hipY + 14);
-  ctx.lineTo(-torsoBotW - 7, hipY + 14);
+  ctx.quadraticCurveTo(torsoBotW + 8, hipY + 6, torsoBotW + 6, hipY + 14);
+  ctx.lineTo(-torsoBotW - 6, hipY + 14);
+  ctx.quadraticCurveTo(-torsoBotW - 8, hipY + 6, -torsoBotW - 3, hipY - 5);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
 
   ctx.fillStyle = secondary;
-  ctx.fillRect(-torsoBotW - 1, hipY - 6, (torsoBotW + 1) * 2, 9);
-  ctx.strokeRect(-torsoBotW - 1, hipY - 6, (torsoBotW + 1) * 2, 9);
+  ctx.beginPath();
+  ctx.roundRect(-torsoBotW - 1, hipY - 6, (torsoBotW + 1) * 2, 9, 3);
+  ctx.fill();
+  ctx.stroke();
 
   // Front leg + greave
   const frontKneeX = (pose.frontFoot.x + 8) * 0.56 + 11;
   const frontKneeY = (hipY + pose.frontFoot.y) * 0.52;
-  drawTaperedLimb(ctx, 8, hipY, frontKneeX, frontKneeY, legW * 1.05, legW * 0.82, primary, accent);
-  drawTaperedLimb(ctx, frontKneeX, frontKneeY, pose.frontFoot.x, pose.frontFoot.y - 5, legW * 0.84, legW * 0.62, trim, secondary);
+  drawContouredLimb(ctx, 8, hipY, frontKneeX, frontKneeY, legW * 1.05, legW * 0.82, primary, accent);
+  drawContouredLimb(ctx, frontKneeX, frontKneeY, pose.frontFoot.x, pose.frontFoot.y - 5, legW * 0.84, legW * 0.62, trim, secondary);
 
-  // Armored boot / foot wrap
+  // Armored boot
   ctx.fillStyle = secondary;
   ctx.beginPath();
   ctx.moveTo(pose.frontFoot.x - 10, pose.frontFoot.y - 9);
-  ctx.lineTo(pose.frontFoot.x + 17, pose.frontFoot.y - 3);
+  ctx.quadraticCurveTo(pose.frontFoot.x + 12, pose.frontFoot.y - 8, pose.frontFoot.x + 18, pose.frontFoot.y - 2);
   ctx.lineTo(pose.frontFoot.x + 15, pose.frontFoot.y + 2);
   ctx.lineTo(pose.frontFoot.x - 11, pose.frontFoot.y + 2);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
 
-  // Sculpted Head + Jawline (no plain stickman circle!)
+  // Smooth sculpted head & jawline
+  const hr = sil === 'bruiser' ? 18.5 : 16.5;
   ctx.beginPath();
-  const hr = sil === 'bruiser' ? 19 : 17;
-  ctx.moveTo(headX - hr * 0.82, headY - hr * 0.6);
-  ctx.quadraticCurveTo(headX, headY - hr * 1.15, headX + hr * 0.92, headY - hr * 0.5);
-  ctx.lineTo(headX + hr * 0.95, headY + hr * 0.35);
-  ctx.lineTo(headX + hr * 0.4, headY + hr * 0.95);
-  ctx.lineTo(headX - hr * 0.65, headY + hr * 0.78);
+  ctx.moveTo(headX - hr * 0.78, headY - hr * 0.5);
+  ctx.quadraticCurveTo(headX, headY - hr * 1.15, headX + hr * 0.85, headY - hr * 0.52);
+  ctx.quadraticCurveTo(headX + hr * 1.04, headY - hr * 0.05, headX + hr * 0.88, headY + hr * 0.42);
+  ctx.quadraticCurveTo(headX + hr * 0.52, headY + hr * 0.96, headX + hr * 0.12, headY + hr * 0.96);
+  ctx.quadraticCurveTo(headX - hr * 0.58, headY + hr * 0.82, headX - hr * 0.78, headY + hr * 0.25);
   ctx.closePath();
   ctx.fillStyle = skin;
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 3;
   ctx.stroke();
 
   // Character-specific headgear / hair / crest
   drawHeadgear(ctx, sil, headX, headY, primary, secondary, trim, accent, fighter.sashPhase, isGhost);
 
-  // Sharp glowing eye slit
+  // Expressive angled brow & glowing martial eye
   if (!isGhost) {
     ctx.fillStyle = '#090d16';
     ctx.beginPath();
-    ctx.moveTo(headX + 4, headY - 5);
-    ctx.lineTo(headX + 15, headY - 7);
+    ctx.moveTo(headX + 3, headY - 5);
+    ctx.lineTo(headX + 15, headY - 8);
     ctx.lineTo(headX + 13, headY - 1);
     ctx.lineTo(headX + 4, headY - 1);
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = accent;
-    ctx.fillRect(headX + 7, headY - 5, 5, 2.5);
+    ctx.beginPath();
+    ctx.ellipse(headX + 9.5, headY - 3.5, 3, 1.5, -0.15, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Front arm (upper arm + forearm)
+  // Front arm (contoured bicep + forearm)
   const frontElbowX = (shoulderX + 8 + pose.frontArm.x) * 0.5 - 4;
   const frontElbowY = (shoulderY + 6 + pose.frontArm.y) * 0.5 + 9;
-  drawTaperedLimb(ctx, shoulderX + 8, shoulderY + 6, frontElbowX, frontElbowY, armW * 1.05, armW * 0.85, primary, accent);
-  drawTaperedLimb(ctx, frontElbowX, frontElbowY, pose.frontArm.x, pose.frontArm.y, armW * 0.88, armW * 0.72, secondary);
+  drawContouredLimb(ctx, shoulderX + 8, shoulderY + 6, frontElbowX, frontElbowY, armW * 1.05, armW * 0.85, primary, accent);
+  drawContouredLimb(ctx, frontElbowX, frontElbowY, pose.frontArm.x, pose.frontArm.y, armW * 0.88, armW * 0.72, secondary);
 
-  // Layered shoulder pauldron
+  // Curved shoulder pauldron
   ctx.fillStyle = secondary;
   ctx.beginPath();
-  ctx.moveTo(shoulderX - 10, shoulderY - 10);
-  ctx.lineTo(shoulderX + 24, shoulderY - 12);
-  ctx.lineTo(shoulderX + 20, shoulderY + 10);
-  ctx.lineTo(shoulderX - 4, shoulderY + 8);
+  ctx.moveTo(shoulderX - 10, shoulderY - 6);
+  ctx.quadraticCurveTo(shoulderX + 10, shoulderY - 16, shoulderX + 24, shoulderY - 6);
+  ctx.quadraticCurveTo(shoulderX + 22, shoulderY + 10, shoulderX + 4, shoulderY + 10);
+  ctx.quadraticCurveTo(shoulderX - 6, shoulderY + 8, shoulderX - 10, shoulderY - 6);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2.8;
+  ctx.lineWidth = 2.6;
   ctx.stroke();
 
   // Signature weapon / gauntlet
@@ -397,26 +460,27 @@ function drawLayeredFighter(ctx, fighter, x, y, facing, isGhost) {
 function drawHeadgear(ctx, sil, hx, hy, primary, secondary, trim, accent, phase, isGhost) {
   const wave = Math.sin(phase * 1.35) * 9;
   if (sil === 'striker') {
-    // Spiky hair + Indigo-Gold Iket Headband with twin flowing ribbons
     ctx.fillStyle = '#151c36';
     ctx.beginPath();
-    ctx.moveTo(hx - 17, hy - 8);
-    ctx.lineTo(hx - 24, hy - 26);
-    ctx.lineTo(hx - 4, hy - 22);
-    ctx.lineTo(hx + 6, hy - 32);
-    ctx.lineTo(hx + 16, hy - 14);
+    ctx.moveTo(hx - 16, hy - 8);
+    ctx.quadraticCurveTo(hx - 20, hy - 22, hx - 22, hy - 27);
+    ctx.lineTo(hx - 4, hy - 21);
+    ctx.lineTo(hx + 6, hy - 31);
+    ctx.quadraticCurveTo(hx + 14, hy - 22, hx + 15, hy - 14);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
     ctx.fillStyle = secondary;
-    ctx.fillRect(hx - 18, hy - 14, 36, 8);
-    ctx.strokeRect(hx - 18, hy - 14, 36, 8);
+    ctx.beginPath();
+    ctx.roundRect(hx - 17, hy - 14, 34, 7.5, 2);
+    ctx.fill();
+    ctx.stroke();
     if (!isGhost) {
       ctx.beginPath();
-      ctx.moveTo(hx - 17, hy - 10);
+      ctx.moveTo(hx - 16, hy - 10);
       ctx.quadraticCurveTo(hx - 42, hy - 16 + wave, hx - 62, hy - 2 - wave);
       ctx.strokeStyle = secondary;
       ctx.lineWidth = 6.5;
@@ -424,60 +488,57 @@ function drawHeadgear(ctx, sil, hx, hy, primary, secondary, trim, accent, phase,
       ctx.stroke();
     }
   } else if (sil === 'rusher') {
-    // Crimson Mask + Swept-back obsidian ponytail + silver hairpin crest
     ctx.fillStyle = primary;
     ctx.beginPath();
     ctx.moveTo(hx - 6, hy + 1);
     ctx.lineTo(hx + 16, hy + 1);
-    ctx.lineTo(hx + 10, hy + 16);
-    ctx.lineTo(hx - 10, hy + 14);
+    ctx.quadraticCurveTo(hx + 12, hy + 14, hx + 4, hy + 16);
+    ctx.quadraticCurveTo(hx - 6, hy + 15, hx - 10, hy + 12);
     ctx.closePath();
     ctx.fill();
 
     ctx.fillStyle = trim;
     ctx.beginPath();
-    ctx.moveTo(hx - 16, hy - 4);
-    ctx.quadraticCurveTo(hx - 2, hy - 28, hx + 18, hy - 10);
-    ctx.lineTo(hx - 14, hy - 10);
+    ctx.moveTo(hx - 15, hy - 4);
+    ctx.quadraticCurveTo(hx - 1, hy - 27, hx + 16, hy - 10);
+    ctx.lineTo(hx - 13, hy - 10);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 2.4;
     ctx.stroke();
 
     if (!isGhost) {
       ctx.beginPath();
-      ctx.moveTo(hx - 14, hy - 12);
-      ctx.quadraticCurveTo(hx - 40, hy - 24 + wave * 0.6, hx - 54, hy - 4 - wave * 0.5);
-      ctx.lineTo(hx - 38, hy + 2 - wave * 0.4);
+      ctx.moveTo(hx - 13, hy - 12);
+      ctx.quadraticCurveTo(hx - 39, hy - 24 + wave * 0.6, hx - 53, hy - 4 - wave * 0.5);
+      ctx.lineTo(hx - 37, hy + 2 - wave * 0.4);
       ctx.closePath();
       ctx.fillStyle = trim;
       ctx.fill();
       ctx.stroke();
     }
   } else if (sil === 'bruiser') {
-    // Ceremonial Horned Bronze Mahkota Crown
     ctx.fillStyle = secondary;
     ctx.beginPath();
-    ctx.moveTo(hx - 20, hy - 8);
-    ctx.lineTo(hx - 26, hy - 26);
-    ctx.lineTo(hx - 10, hy - 18);
-    ctx.lineTo(hx, hy - 34);
-    ctx.lineTo(hx + 12, hy - 18);
-    ctx.lineTo(hx + 22, hy - 24);
-    ctx.lineTo(hx + 18, hy - 8);
+    ctx.moveTo(hx - 19, hy - 8);
+    ctx.lineTo(hx - 24, hy - 25);
+    ctx.lineTo(hx - 9, hy - 18);
+    ctx.lineTo(hx, hy - 33);
+    ctx.lineTo(hx + 11, hy - 18);
+    ctx.lineTo(hx + 21, hy - 24);
+    ctx.lineTo(hx + 17, hy - 8);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 2.8;
+    ctx.lineWidth = 2.6;
     ctx.stroke();
 
     ctx.fillStyle = accent;
     ctx.beginPath();
-    ctx.arc(hx + 2, hy - 16, 4.5, 0, Math.PI * 2);
+    ctx.arc(hx + 2, hy - 16, 4.2, 0, Math.PI * 2);
     ctx.fill();
   } else if (sil === 'zoner') {
-    // Wide Layered Bamboo Caping Hat + Ivory Veil
     if (!isGhost) {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.beginPath();
@@ -490,12 +551,11 @@ function drawHeadgear(ctx, sil, hx, hy, primary, secondary, trim, accent, phase,
     ctx.fillStyle = secondary;
     ctx.beginPath();
     ctx.moveTo(hx - 34, hy - 8);
-    ctx.lineTo(hx + 2, hy - 32);
-    ctx.lineTo(hx + 34, hy - 8);
+    ctx.quadraticCurveTo(hx + 1, hy - 34, hx + 34, hy - 8);
     ctx.closePath();
     ctx.fill();
     ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.8;
     ctx.stroke();
 
     ctx.fillStyle = primary;
@@ -503,7 +563,7 @@ function drawHeadgear(ctx, sil, hx, hy, primary, secondary, trim, accent, phase,
   }
 }
 
-function drawKerisBlade(ctx, x, y, len, angle, accent) {
+function drawKerisBlade(ctx, x, y, len, angle) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
@@ -517,14 +577,13 @@ function drawKerisBlade(ctx, x, y, len, angle, accent) {
   ctx.fillStyle = '#f8fafc';
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.restore();
 }
 
 function drawSignatureWeapon(ctx, sil, frontArm, backArm, primary, secondary, accent, fighter, isGhost) {
   if (sil === 'zoner') {
-    // Crescent-Tipped Wind Staff (Tongkat Angin)
     const isAttacking = fighter.state === 'attack';
     const extend = isAttacking ? 132 : 78;
     const tipX = frontArm.x + extend;
@@ -541,7 +600,6 @@ function drawSignatureWeapon(ctx, sil, frontArm, backArm, primary, secondary, ac
     ctx.lineWidth = 6.5;
     ctx.stroke();
 
-    // Crescent moon finial at staff tip
     ctx.strokeStyle = accent;
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -556,22 +614,20 @@ function drawSignatureWeapon(ctx, sil, frontArm, backArm, primary, secondary, ac
   }
 
   if (sil === 'rusher') {
-    // Primary Wavy Keris
     const bladeLen = fighter.state === 'attack' ? 58 : 42;
-    drawKerisBlade(ctx, frontArm.x, frontArm.y, bladeLen, fighter.state === 'attack' ? 0.08 : -0.25, accent);
+    drawKerisBlade(ctx, frontArm.x, frontArm.y, bladeLen, fighter.state === 'attack' ? 0.08 : -0.25);
     return;
   }
 
   if (sil === 'bruiser') {
-    // Giant Carved Basalt & Bronze Gauntlet with Jade Rune
     ctx.save();
     ctx.translate(frontArm.x, frontArm.y);
     ctx.fillStyle = secondary;
     ctx.beginPath();
-    ctx.roundRect(-14, -14, 30, 28, 7);
+    ctx.roundRect(-14, -14, 30, 28, 8);
     ctx.fill();
     ctx.strokeStyle = OUTLINE;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3;
     ctx.stroke();
     if (!isGhost) {
       ctx.fillStyle = accent;
@@ -583,57 +639,52 @@ function drawSignatureWeapon(ctx, sil, frontArm, backArm, primary, secondary, ac
     return;
   }
 
-  // KALA: Solar Knuckle-Blade
   ctx.save();
   ctx.translate(frontArm.x, frontArm.y);
   ctx.fillStyle = secondary;
   ctx.beginPath();
   ctx.moveTo(-8, -9);
-  ctx.lineTo(22, -4);
-  ctx.lineTo(28, 0);
-  ctx.lineTo(18, 8);
-  ctx.lineTo(-8, 9);
+  ctx.quadraticCurveTo(10, -10, 28, 0);
+  ctx.quadraticCurveTo(10, 10, -8, 9);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2.8;
+  ctx.lineWidth = 2.6;
   ctx.stroke();
   ctx.restore();
 }
 
 function drawAttackArc(ctx, fighter) {
   const m = fighter.activeMove;
-  if (fighter.moveFrame < m.startup - 1 || fighter.moveFrame > m.startup + m.active + 4) {
+  if (fighter.moveFrame < m.startup - 1 || fighter.moveFrame > m.startup + m.active + 6) {
     return;
   }
 
   const pal = fighter.config.palette;
-  const progress = (fighter.moveFrame - (m.startup - 1)) / (m.active + 5);
-  const alpha = Math.max(0, 1 - Math.abs(progress - 0.42) * 1.45);
+  const progress = (fighter.moveFrame - (m.startup - 1)) / (m.active + 7);
+  const alpha = Math.max(0, 1 - Math.abs(progress - 0.42) * 1.4);
   const reach = m.reach;
 
   ctx.save();
   ctx.translate(fighter.x, fighter.y + m.offsetY);
   ctx.scale(fighter.facing, 1);
-  ctx.globalAlpha = Math.min(0.96, alpha + 0.18);
+  ctx.globalAlpha = Math.min(0.96, alpha + 0.22);
 
   if (m.arcStyle === 'solarArc' || m.arcStyle === 'crimsonVortex' || m.arcStyle === 'jadeQuake' || m.arcStyle === 'windVortex') {
-    // Multi-layer Special Crescent Wave
-    const grad = ctx.createLinearGradient(12, 0, reach + 28, 0);
+    const grad = ctx.createLinearGradient(12, 0, reach + 32, 0);
     grad.addColorStop(0, 'rgba(255,255,255,0)');
-    grad.addColorStop(0.55, pal.spark);
+    grad.addColorStop(0.5, pal.spark);
     grad.addColorStop(1, '#ffffff');
 
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(18, -m.height * 0.56);
-    ctx.quadraticCurveTo(reach * 0.78, -m.height * 0.8, reach + 24, 0);
-    ctx.quadraticCurveTo(reach * 0.78, m.height * 0.8, 18, m.height * 0.56);
+    ctx.quadraticCurveTo(reach * 0.78, -m.height * 0.82, reach + 26, 0);
+    ctx.quadraticCurveTo(reach * 0.78, m.height * 0.82, 18, m.height * 0.56);
     ctx.quadraticCurveTo(reach * 0.46, 0, 18, -m.height * 0.56);
     ctx.closePath();
     ctx.fill();
 
-    // Outer & inner razor crescents
     ctx.strokeStyle = pal.spark;
     ctx.lineWidth = 10;
     ctx.beginPath();
@@ -646,7 +697,6 @@ function drawAttackArc(ctx, fighter) {
     ctx.arc(reach * 0.48, 0, reach * 0.56, -0.72, 0.72);
     ctx.stroke();
   } else if (m.arcStyle === 'upper') {
-    // Rising Anti-Air Crescent
     ctx.strokeStyle = pal.spark;
     ctx.lineWidth = 16;
     ctx.lineCap = 'round';
@@ -673,7 +723,6 @@ function drawAttackArc(ctx, fighter) {
     ctx.quadraticCurveTo(reach * 0.65, -12, reach + 8, 4);
     ctx.stroke();
   } else {
-    // Multi-layer Crescent Slash + Motion Smear
     const isHeavy = fighter.activeMoveKey === 'heavy';
     ctx.fillStyle = pal.glow;
     ctx.beginPath();
@@ -721,7 +770,6 @@ function drawGuardShield(ctx, fighter) {
   ctx.ellipse(0, 0, 28 * pulse, 68 * pulse, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Hexagonal crystal barrier facets
   ctx.strokeStyle = fighter.guardFlash > 0 ? '#ffffff' : '#67e8f9';
   ctx.lineWidth = fighter.guardFlash > 0 ? 5.5 : 3.2;
   ctx.beginPath();
